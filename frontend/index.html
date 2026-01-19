@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zefix UID Abfrage Tool</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Zefix UID Abfrage Tool</h1>
+            <p>Laden Sie eine Excel- oder CSV-Datei hoch und wählen Sie die Spalte mit den Mehrwertsteuernummern (UID) aus.</p>
+        </header>
+
+        <div class="steps">
+            <!-- Schritt 1: Datei hochladen -->
+            <div class="step" id="step1">
+                <h2>Schritt 1: Datei hochladen</h2>
+                <div class="upload-area" id="uploadArea">
+                    <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display: none;">
+                    <div class="upload-box" onclick="document.getElementById('fileInput').click()">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <p>Klicken Sie hier, um eine Datei auszuwählen</p>
+                        <p class="upload-hint">Unterstützt: CSV, XLSX, XLS</p>
+                    </div>
+                    <div id="fileInfo" class="file-info" style="display: none;"></div>
+                </div>
+            </div>
+
+            <!-- Schritt 2: Spalte auswählen -->
+            <div class="step" id="step2" style="display: none;">
+                <h2>Schritt 2: Spalte mit UID auswählen</h2>
+                <div id="columnSelection"></div>
+                <div class="preview-table" id="previewTable"></div>
+            </div>
+
+            <!-- Schritt 3: Abfrage konfigurieren -->
+            <div class="step" id="step3" style="display: none;">
+                <h2>Schritt 3: Abfrage konfigurieren</h2>
+                <div class="config-section">
+                    <label>
+                        Änderungen der letzten X Tage anzeigen (0 = alle):
+                        <input type="number" id="daysInput" min="0" value="0" class="input-field">
+                    </label>
+                </div>
+                <div class="button-group">
+                    <button id="queryButton" class="btn btn-primary">Abfrage starten</button>
+                    <button id="resetButton" class="btn btn-secondary">Zurücksetzen</button>
+                </div>
+                <div id="queryProgress" class="progress" style="display: none;"></div>
+            </div>
+
+            <!-- Schritt 4: Dashboard & Ergebnisse -->
+            <div class="step" id="step4" style="display: none;">
+                <h2>Dashboard - Kundenstamm Übersicht</h2>
+                <div id="dashboard" class="dashboard"></div>
+                <div id="resultsSummary"></div>
+                <div class="button-group" style="margin: 20px 0;">
+                    <button id="downloadButton" class="btn btn-success" style="display: none;">Ergebnis-Datei herunterladen</button>
+                    <button id="downloadReportButton" class="btn btn-info" style="display: none;">Änderungs-Bericht herunterladen</button>
+                </div>
+                <div id="resultsTable"></div>
+                <div id="errorsSection" style="display: none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
+
