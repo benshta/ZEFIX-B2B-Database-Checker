@@ -2,7 +2,16 @@
 
 Dies ist eine reine Demo-Anwendung (Proof of Concept). Das Tool wurde primär mit Unterstützung von KI erstellt, um zu zeigen, dass die automatisierte Validierung von B2B-Stammdaten über die offizielle Zefix-Schnittstelle lokal und sicher möglich ist.
 
-## 🛡️ Warum dieses Tool? (Datenschutz-Fokus)
+## � Geschäftszweck - B2B Kundenstamm-Validierung
+
+Dieses Tool unterstützt Unternehmen dabei, ihre B2B Kundenstammdaten regelmäßig zu überprüfen und deren Aktualität zu gewährleisten. Die automatisierte Abfrage der Zefix-Daten ermöglicht es:
+
+- **Stammdatenqualität**: Überprüfung, ob eingetragene Firmendaten noch aktuell und korrekt sind.
+- **Betrugsprävention**: Frühzeitige Erkennung von geschlossenen oder inaktiven Kundennummern, um potenzielle Betrugsfälle zu vermeiden.
+- **Risikoverwaltung**: Automatisches Identifizieren von problematischen Geschäftspartnern durch Statuschanges.
+- **Compliance**: Unterstützung bei der Einhaltung von Due-Diligence-Anforderungen im B2B-Geschäft.
+
+## �🛡️ Warum dieses Tool? (Datenschutz-Fokus)
 
 Der Hauptgrund für diese Entwicklung ist der Datenschutz. Viele Unternehmen möchten ihren Kundenstamm nicht auf externe Webseiten hochladen, um UIDs zu prüfen.
 
