@@ -48,6 +48,11 @@ Thumbs.db
 .env
 .env.local
 .env.*.local
+
+# Project specific files
+check_security.py
+PUBLISHING.md
+GIT_SETUP.md
 .env.prod
 .env.development
 !.env.example
