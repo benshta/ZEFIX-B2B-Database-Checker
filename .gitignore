@@ -44,10 +44,27 @@ uploads/
 .DS_Store
 Thumbs.db
 
-# Environment variables
+# Environment variables - NIEMALS committen!
 .env
 .env.local
 .env.*.local
+.env.prod
+.env.development
+!.env.example
+
+# Secrets und Keys
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+secrets.json
+config.json
+credentials.json
+
+# IDE temp files mit secrets
+.vscode/settings.json
+.idea/runConfigurations/
 
 # Sicherheitsprüfung (optional)
 check_security.log

@@ -4,12 +4,25 @@ let currentFile = null;
 let currentColumn = null;
 let currentResults = null;
 
-document.getElementById('fileInput').addEventListener('change', handleFileSelect);
-document.getElementById('resetButton').addEventListener('click', resetApplication);
+document.addEventListener('DOMContentLoaded', function() {
+    const fileInput = document.getElementById('fileInput');
+    const resetButton = document.getElementById('resetButton');
+    const queryButton = document.getElementById('queryButton');
+    
+    if (fileInput) fileInput.addEventListener('change', handleFileSelect);
+    if (resetButton) resetButton.addEventListener('click', resetApplication);
+    if (queryButton) queryButton.addEventListener('click', handleQuery);
+});
 
 async function handleFileSelect(event) {
     const file = event.target.files[0];
     if (!file) return;
+
+    const fileInput = document.getElementById('fileInput');
+    const fileInfo = document.getElementById('fileInfo');
+    
+    fileInfo.innerHTML = '<div class="loading"></div> Datei wird verarbeitet...';
+    fileInfo.style.display = 'block';
 
     const formData = new FormData();
     formData.append('file', file);
@@ -27,92 +40,99 @@ async function handleFileSelect(event) {
             displayFileInfo(data);
             showStep2(data);
         } else {
-            alert('Fehler: ' + data.error);
+            fileInfo.innerHTML = `<strong>Fehler:</strong> ${data.error || 'Unbekannter Fehler'}`;
+            fileInfo.style.color = 'red';
+            fileInput.value = '';
         }
     } catch (error) {
-        alert('Fehler beim Hochladen: ' + error.message);
+        fileInfo.innerHTML = `<strong>Verbindungsfehler:</strong> ${error.message}<br><small>Server läuft nicht oder ist nicht erreichbar.</small>`;
+        fileInfo.style.color = 'red';
+        fileInput.value = '';
     }
 }
 
 function displayFileInfo(data) {
     const fileInfo = document.getElementById('fileInfo');
     fileInfo.innerHTML = `
-        <strong>Datei:</strong> ${data.filename}<br>
-        <strong>Spalten:</strong> ${data.columns.length}<br>
-        <strong>Zeilen:</strong> ${data.row_count}
+        <strong>Datei erfolgreich hochgeladen!</strong><br>
+        Dateiname: ${data.filename}<br>
+        Spalten: ${data.columns.join(', ')}<br>
+        ${data.preview_data ? `Zeilen im Preview: ${data.preview_data.length}` : ''}
     `;
-    fileInfo.style.display = 'block';
+    fileInfo.style.color = 'green';
 }
 
 function showStep2(data) {
     document.getElementById('step2').style.display = 'block';
     
     const columnSelection = document.getElementById('columnSelection');
-    columnSelection.innerHTML = '<h3>Wählen Sie die Spalte mit den UIDs:</h3>';
+    columnSelection.innerHTML = '<h3>Schritt 2: UID-Spalte auswählen</h3>';
     
     data.columns.forEach(column => {
-        const option = document.createElement('div');
-        option.className = 'column-option';
-        option.innerHTML = `
-            <input type="radio" name="column" value="${column}" id="col_${column}">
-            <label for="col_${column}">${column}</label>
-        `;
-        option.addEventListener('click', () => {
-            document.querySelectorAll('.column-option').forEach(el => el.classList.remove('selected'));
-            option.classList.add('selected');
-            option.querySelector('input').checked = true;
+        const label = document.createElement('label');
+        const radio = document.createElement('input');
+        radio.type = 'radio';
+        radio.name = 'columnRadio';
+        radio.value = column;
+        radio.addEventListener('change', () => {
             currentColumn = column;
-            showPreview(data.preview, column);
+            showStep3();
         });
-        columnSelection.appendChild(option);
+        label.appendChild(radio);
+        label.appendChild(document.createTextNode(column));
+        columnSelection.appendChild(label);
+        columnSelection.appendChild(document.createElement('br'));
     });
     
-    document.getElementById('step3').style.display = 'block';
-}
-
-function showPreview(preview, selectedColumn) {
-    const previewTable = document.getElementById('previewTable');
-    
-    if (preview.length === 0) {
-        previewTable.innerHTML = '<p>Keine Daten verfügbar</p>';
-        return;
+    if (data.preview_data) {
+        columnSelection.appendChild(document.createElement('hr'));
+        columnSelection.innerHTML += '<h4>Preview:</h4>';
+        
+        const table = document.createElement('table');
+        table.className = 'preview-table';
+        
+        const headerRow = document.createElement('tr');
+        data.columns.forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            headerRow.appendChild(th);
+        });
+        table.appendChild(headerRow);
+        
+        data.preview_data.slice(0, 5).forEach(row => {
+            const tr = document.createElement('tr');
+            data.columns.forEach(col => {
+                const td = document.createElement('td');
+                td.textContent = row[col] || '';
+                tr.appendChild(td);
+            });
+            table.appendChild(tr);
+        });
+        
+        columnSelection.appendChild(table);
     }
     
-    const columns = Object.keys(preview[0]);
-    let html = '<table><thead><tr>';
-    columns.forEach(col => {
-        const highlight = col === selectedColumn ? ' style="background: #fbbf24;"' : '';
-        html += `<th${highlight}>${col}</th>`;
-    });
-    html += '</tr></thead><tbody>';
-    
-    preview.forEach(row => {
-        html += '<tr>';
-        columns.forEach(col => {
-            const highlight = col === selectedColumn ? ' style="background: #fef3c7;"' : '';
-            html += `<td${highlight}>${row[col] || ''}</td>`;
-        });
-        html += '</tr>';
-    });
-    
-    html += '</tbody></table>';
-    previewTable.innerHTML = html;
+    document.getElementById('step2').scrollIntoView({ behavior: 'smooth' });
 }
 
-document.getElementById('queryButton').addEventListener('click', async () => {
+function showStep3() {
+    document.getElementById('step3').style.display = 'block';
+    document.getElementById('step3').scrollIntoView({ behavior: 'smooth' });
+}
+
+async function handleQuery() {
     if (!currentFile || !currentColumn) {
         alert('Bitte wählen Sie zuerst eine Datei und eine Spalte aus.');
         return;
     }
-    
-    const days = parseInt(document.getElementById('daysInput').value) || 0;
+
+    const dayFilter = document.getElementById('dayFilter');
+    const days = dayFilter ? parseInt(dayFilter.value) : 0;
+
     const queryButton = document.getElementById('queryButton');
-    const progress = document.getElementById('queryProgress');
-    
     queryButton.disabled = true;
-    progress.style.display = 'block';
-    progress.innerHTML = '<div class="loading"></div> Abfrage läuft...';
-    
+    queryButton.textContent = 'Wird abgefragt...';
+
     try {
         const response = await fetch(`${API_BASE}/query`, {
             method: 'POST',
@@ -125,219 +145,111 @@ document.getElementById('queryButton').addEventListener('click', async () => {
                 days: days
             })
         });
-        
+
         const data = await response.json();
-        
+
         if (response.ok) {
             currentResults = data;
             showResults(data);
         } else {
-            alert('Fehler: ' + data.error);
+            alert('Fehler: ' + (data.error || 'Unbekannter Fehler'));
         }
     } catch (error) {
-        alert('Fehler bei der Abfrage: ' + error.message);
+        alert('Verbindungsfehler: ' + error.message);
     } finally {
         queryButton.disabled = false;
-        progress.style.display = 'none';
+        queryButton.textContent = 'Abfrage starten';
     }
-});
-
-function resetApplication() {
-    // Reset alle Variablen
-    currentFile = null;
-    currentColumn = null;
-    currentResults = null;
-    
-    // Reset Datei Input
-    document.getElementById('fileInput').value = '';
-    document.getElementById('fileInfo').style.display = 'none';
-    
-    // Verstecke alle Steps außer Step 1
-    document.getElementById('step2').style.display = 'none';
-    document.getElementById('step3').style.display = 'none';
-    document.getElementById('step4').style.display = 'none';
-    
-    // Reset Formular
-    document.getElementById('daysInput').value = 0;
-    document.getElementById('columnSelection').innerHTML = '';
-    document.getElementById('previewTable').innerHTML = '';
-    document.getElementById('queryProgress').style.display = 'none';
-    
-    // Scroll nach oben
-    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function showResults(data) {
     document.getElementById('step4').style.display = 'block';
     
-    // Dashboard mit Statistiken
     const dashboard = document.getElementById('dashboard');
     const stats = data.statistics || {};
     
     dashboard.innerHTML = `
         <div class="dashboard-grid">
             <div class="dashboard-card primary">
-                <h3>Gesamt Firmen</h3>
-                <div class="value" style="color: #2563eb;">${stats.total || 0}</div>
-                <div class="label">Erfolgreich abgefragt</div>
+                <h3>Gesamt</h3>
+                <div class="value">${stats.total || 0}</div>
             </div>
             <div class="dashboard-card success">
                 <h3>Aktiv</h3>
-                <div class="value" style="color: #059669;">${stats.active || 0}</div>
-                <div class="label">${stats.active_percentage || 0}%</div>
-                <div class="progress-bar-container">
-                    <div class="progress-bar active" style="width: ${stats.active_percentage || 0}%"></div>
-                </div>
+                <div class="value">${stats.active || 0}</div>
             </div>
             <div class="dashboard-card warning">
                 <h3>Wird gelöscht</h3>
-                <div class="value" style="color: #f59e0b;">${stats.being_cancelled || 0}</div>
-                <div class="label">${stats.being_cancelled_percentage || 0}%</div>
-                <div class="progress-bar-container">
-                    <div class="progress-bar being-cancelled" style="width: ${stats.being_cancelled_percentage || 0}%"></div>
-                </div>
+                <div class="value">${stats.being_cancelled || 0}</div>
             </div>
             <div class="dashboard-card danger">
                 <h3>Gelöscht</h3>
-                <div class="value" style="color: #dc2626;">${stats.cancelled || 0}</div>
-                <div class="label">${stats.cancelled_percentage || 0}%</div>
-                <div class="progress-bar-container">
-                    <div class="progress-bar cancelled" style="width: ${stats.cancelled_percentage || 0}%"></div>
-                </div>
-            </div>
-            <div class="dashboard-card primary">
-                <h3>Mit Änderungen</h3>
-                <div class="value" style="color: #2563eb;">${stats.with_changes || 0}</div>
-                <div class="label">${stats.total_changes || 0} Änderungen total</div>
-            </div>
-            ${data.error_count > 0 ? `
-            <div class="dashboard-card danger">
-                <h3>Fehler</h3>
-                <div class="value" style="color: #dc2626;">${data.error_count}</div>
-                <div class="label">Nicht gefunden</div>
-            </div>
-            ` : ''}
-        </div>
-    `;
-    
-    // Zusammenfassung
-    const summary = document.getElementById('resultsSummary');
-    summary.innerHTML = `
-        <div class="results-summary">
-            <div class="summary-card success">
-                <h3>Erfolgreich</h3>
-                <div class="value">${data.success_count}</div>
-            </div>
-            <div class="summary-card error">
-                <h3>Fehler</h3>
-                <div class="value">${data.error_count}</div>
+                <div class="value">${stats.cancelled || 0}</div>
             </div>
         </div>
     `;
     
-    // Ergebnisse
     const resultsTable = document.getElementById('resultsTable');
-    if (data.results.length > 0) {
-        let html = '<h3>Firmendaten:</h3>';
+    if (data.results && data.results.length > 0) {
+        let html = '<h3>Firmen:</h3>';
         data.results.forEach(result => {
             let statusClass = 'cancelled';
-            let statusText = result.status;
+            let statusText = 'Gelöscht';
             if (result.status === 'ACTIVE') {
                 statusClass = 'active';
                 statusText = 'Aktiv';
             } else if (result.status === 'BEING_CANCELLED') {
                 statusClass = 'being-cancelled';
                 statusText = 'Wird gelöscht';
-            } else if (result.status === 'CANCELLED') {
-                statusClass = 'cancelled';
-                statusText = 'Gelöscht';
             }
+            
             html += `
                 <div class="result-row">
-                    <strong>${result.name}</strong>
+                    <strong>${escapeHtml(result.name)}</strong>
                     <span class="status-badge ${statusClass}">${statusText}</span><br>
-                    <small>UID: ${result.uid} | Rechtsform: ${result.legalForm}</small>
-                    ${result.address ? `<br><small>Adresse: ${result.address.street} ${result.address.houseNumber}, ${result.address.city}</small>` : ''}
-                    ${result.changes.length > 0 ? `
-                        <div class="changes-list">
-                            <strong>Änderungen:</strong>
-                            ${result.changes.map((change, idx) => {
-                                const changeId = `change-${result.uid.replace(/[^a-zA-Z0-9]/g, '')}-${idx}`;
-                                const changeData = {
-                                    companyName: result.name,
-                                    date: change.date,
-                                    codes: change.codes,
-                                    message: change.message || ''
-                                };
-                                return `
-                                    <div class="change-item clickable" data-change-id="${changeId}">
-                                        <div class="change-header">
-                                            <strong>${escapeHtml(change.date)}</strong>
-                                            <div class="change-codes">
-                                                ${change.codes.map(code => `<span class="change-code">${code}</span>`).join('')}
-                                            </div>
-                                        </div>
-                                        ${change.message ? `<div class="change-preview">${escapeHtml(change.message.substring(0, 100))}${change.message.length > 100 ? '...' : ''}</div>` : ''}
-                                        <div class="change-click-hint">Klicken für Details →</div>
-                                        <script type="application/json" class="change-data">${JSON.stringify(changeData)}</script>
-                                    </div>
-                                `;
-                            }).join('')}
-                        </div>
-                    ` : ''}
-                </div>
+                    <small>UID: ${result.uid}</small>
             `;
+            
+            if (result.changes && result.changes.length > 0) {
+                html += `<div class="changes-list">
+                    <strong>Änderungen (${result.changes.length}):</strong>`;
+                result.changes.forEach((change, idx) => {
+                    const changeId = `change-${Math.random().toString(36).substr(2, 9)}`;
+                    html += `
+                        <div class="change-item clickable" data-change-id="${changeId}" data-company="${escapeHtml(result.name)}" data-date="${change.date}" data-codes="${window.btoa(JSON.stringify(change.codes))}" data-message="${escapeHtml(change.message || '')}">
+                            <strong>${change.date}</strong>
+                            <div class="change-codes">
+                                ${change.codes.map(code => `<span class="change-code">${code}</span>`).join('')}
+                            </div>
+                            ${change.message ? `<div class="change-preview">${escapeHtml(change.message.substring(0, 100))}</div>` : ''}
+                        </div>
+                    `;
+                });
+                html += '</div>';
+            }
+            html += '</div>';
         });
         resultsTable.innerHTML = html;
-        
-        // Event Listener für anklickbare Änderungen hinzufügen
-        setTimeout(() => {
-            document.querySelectorAll('.change-item.clickable').forEach(item => {
-                item.addEventListener('click', function() {
-                    const dataScript = this.querySelector('.change-data');
-                    if (dataScript) {
-                        try {
-                            const changeData = JSON.parse(dataScript.textContent);
-                            showChangeDetails(changeData.companyName, changeData.date, changeData.codes, changeData.message);
-                        } catch (e) {
-                            console.error('Fehler beim Laden der Änderungsdaten:', e);
-                        }
-                    }
-                });
-            });
-        }, 100);
     } else {
         resultsTable.innerHTML = '<p>Keine Ergebnisse gefunden.</p>';
     }
     
-    // Fehler
-    if (data.errors.length > 0) {
-        const errorsSection = document.getElementById('errorsSection');
-        errorsSection.style.display = 'block';
-        errorsSection.innerHTML = `
-            <h3>Fehler:</h3>
-            ${data.errors.map(err => `
-                <div class="error-item">
-                    <strong>UID ${err.uid}:</strong> ${err.error}
-                </div>
-            `).join('')}
-        `;
-    }
-    
-    // Download Buttons
-    if (data.output_file) {
-        const downloadButton = document.getElementById('downloadButton');
+    const downloadButton = document.getElementById('downloadButton');
+    if (downloadButton && data.output_file) {
         downloadButton.style.display = 'inline-block';
         downloadButton.onclick = () => {
             window.location.href = `${API_BASE}/download/${data.output_file}`;
         };
-        
-        // Bericht-Download Button
-        const reportButton = document.getElementById('downloadReportButton');
-        reportButton.style.display = 'inline-block';
-        reportButton.onclick = async () => {
+    }
+    
+    const downloadReportButton = document.getElementById('downloadReportButton');
+    if (downloadReportButton && data.results) {
+        downloadReportButton.style.display = 'inline-block';
+        downloadReportButton.onclick = async () => {
+            downloadReportButton.disabled = true;
+            downloadReportButton.textContent = 'Wird erstellt...';
             try {
-                const response = await fetch(`${API_BASE}/report`, {
+                const reportResponse = await fetch(`${API_BASE}/report`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
@@ -347,33 +259,40 @@ function showResults(data) {
                     })
                 });
                 
-                const reportData = await response.json();
-                if (response.ok && reportData.report_file) {
+                const reportData = await reportResponse.json();
+                if (reportResponse.ok && reportData.report_file) {
                     window.location.href = `${API_BASE}/download/${reportData.report_file}`;
                 } else {
-                    alert('Fehler beim Generieren des Berichts: ' + (reportData.error || 'Unbekannter Fehler'));
+                    alert('Fehler beim Erstellen des Berichts: ' + (reportData.error || 'Unbekannter Fehler'));
                 }
             } catch (error) {
-                alert('Fehler beim Generieren des Berichts: ' + error.message);
+                alert('Fehler beim Erstellen des Berichts: ' + error.message);
+            } finally {
+                downloadReportButton.disabled = false;
+                downloadReportButton.textContent = 'Änderungs-Bericht herunterladen';
             }
         };
     }
     
-    // Scroll zu Ergebnissen
     document.getElementById('step4').scrollIntoView({ behavior: 'smooth' });
+    
+    // Event Listener für die Meldungen hinzufügen
+    document.querySelectorAll('.change-item.clickable').forEach(item => {
+        item.addEventListener('click', function() {
+            const companyName = this.dataset.company;
+            const date = this.dataset.date;
+            const codes = JSON.parse(window.atob(this.dataset.codes));
+            const message = this.dataset.message;
+            showChangeDetails(companyName, date, codes, message);
+        });
+    });
 }
 
-// Hilfsfunktion zum Escapen von HTML
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-// Zeige Details einer Änderung
 function showChangeDetails(companyName, date, codes, message) {
-    // Erstelle Modal
-    const modal = document.createElement('div');
+    let modal = document.getElementById('changeModal');
+    if (modal) modal.remove();
+    
+    modal = document.createElement('div');
     modal.className = 'change-modal';
     modal.innerHTML = `
         <div class="change-modal-content">
@@ -382,23 +301,23 @@ function showChangeDetails(companyName, date, codes, message) {
                 <button class="change-modal-close" onclick="closeChangeModal()">&times;</button>
             </div>
             <div class="change-modal-body">
-                <div class="change-detail-section">
+                <div class="detail-section">
                     <label>Firma:</label>
-                    <div class="change-detail-value">${escapeHtml(companyName)}</div>
+                    <div class="detail-value">${escapeHtml(companyName)}</div>
                 </div>
-                <div class="change-detail-section">
+                <div class="detail-section">
                     <label>Datum:</label>
-                    <div class="change-detail-value">${date}</div>
+                    <div class="detail-value">${date}</div>
                 </div>
-                <div class="change-detail-section">
+                <div class="detail-section">
                     <label>Mutation Codes:</label>
-                    <div class="change-detail-value">
-                        ${codes.map(code => `<span class="change-code">${code}</span>`).join('')}
+                    <div class="detail-codes">
+                        ${codes.map(c => `<span class="badge">${escapeHtml(c)}</span>`).join(' ')}
                     </div>
                 </div>
-                <div class="change-detail-section">
-                    <label>Meldung:</label>
-                    <div class="change-detail-message">${escapeHtml(message || 'Keine Meldung verfügbar')}</div>
+                <div class="detail-section">
+                    <label>Vollständige Meldung:</label>
+                    <div class="detail-message">${escapeHtml(message || 'Keine Meldung verfügbar')}</div>
                 </div>
             </div>
             <div class="change-modal-footer">
@@ -407,28 +326,39 @@ function showChangeDetails(companyName, date, codes, message) {
         </div>
     `;
     modal.id = 'changeModal';
-    document.body.appendChild(modal);
     
-    // Schließe bei Klick außerhalb
     modal.addEventListener('click', (e) => {
-        if (e.target === modal) {
-            closeChangeModal();
-        }
+        if (e.target === modal) closeChangeModal();
     });
+    
+    document.body.appendChild(modal);
+    modal.style.display = 'flex';
 }
 
-// Schließe Modal
 function closeChangeModal() {
     const modal = document.getElementById('changeModal');
     if (modal) {
+        modal.style.display = 'none';
         modal.remove();
     }
 }
 
-// ESC Taste zum Schließen
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-        closeChangeModal();
-    }
-});
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
 
+function resetApplication() {
+    currentFile = null;
+    currentColumn = null;
+    currentResults = null;
+    
+    document.getElementById('fileInput').value = '';
+    document.getElementById('fileInfo').style.display = 'none';
+    document.getElementById('step2').style.display = 'none';
+    document.getElementById('step3').style.display = 'none';
+    document.getElementById('step4').style.display = 'none';
+    
+    document.getElementById('step1').scrollIntoView({ behavior: 'smooth' });
+}

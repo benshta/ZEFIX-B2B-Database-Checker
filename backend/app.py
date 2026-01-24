@@ -9,13 +9,10 @@ from werkzeug.utils import secure_filename
 from dotenv import load_dotenv
 import base64
 
-# Lade Umgebungsvariablen
-# Versuche .env im Projekt-Root zu finden (ein Verzeichnis höher vom backend/)
 env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '.env')
 if os.path.exists(env_path):
     load_dotenv(env_path)
 else:
-    # Fallback: Versuche im aktuellen Verzeichnis
     load_dotenv()
 
 app = Flask(__name__, static_folder='../frontend', static_url_path='')
@@ -25,26 +22,18 @@ UPLOAD_FOLDER = 'uploads'
 ALLOWED_EXTENSIONS = {'csv', 'xlsx', 'xls'}
 ZEFIX_API_BASE = 'https://www.zefix.admin.ch/ZefixPublicREST/api/v1/company/uid/'
 
-# Lade Authentifizierung aus Umgebungsvariablen
 ZEFIX_EMAIL = os.getenv('ZEFIX_EMAIL', '').strip()
 ZEFIX_PASSWORD = os.getenv('ZEFIX_PASSWORD', '').strip()
 ZEFIX_AUTH_BASE64 = os.getenv('ZEFIX_AUTH_BASE64', '').strip()
 
-# Erstelle Basic Auth Header
 if ZEFIX_AUTH_BASE64:
-    # Falls Base64 direkt angegeben ist
     ZEFIX_AUTH = f'Basic {ZEFIX_AUTH_BASE64}'
 elif ZEFIX_EMAIL and ZEFIX_PASSWORD:
-    # Erstelle Base64 aus Email:Password
     credentials = f"{ZEFIX_EMAIL}:{ZEFIX_PASSWORD}"
     encoded_credentials = base64.b64encode(credentials.encode()).decode()
     ZEFIX_AUTH = f'Basic {encoded_credentials}'
 else:
-    # Warnung statt Fehler, damit App startet
     print("WARNUNG: ZEFIX_AUTH_BASE64 oder (ZEFIX_EMAIL und ZEFIX_PASSWORD) müssen in .env gesetzt sein")
-    print(f"ZEFIX_EMAIL vorhanden: {bool(ZEFIX_EMAIL)}")
-    print(f"ZEFIX_PASSWORD vorhanden: {bool(ZEFIX_PASSWORD)}")
-    print(f"ZEFIX_AUTH_BASE64 vorhanden: {bool(ZEFIX_AUTH_BASE64)}")
     ZEFIX_AUTH = None
 
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -57,17 +46,14 @@ def normalize_status(status):
     if not status:
         return ''
     
-    # Wenn Status ein Array/Liste ist, nehme den ersten Wert
     if isinstance(status, list):
         if len(status) > 0:
             status = status[0]
         else:
             return ''
     
-    # Konvertiere zu String und normalisiere
     status_str = str(status).strip().upper()
     
-    # Normalisiere verschiedene Varianten
     if status_str in ['BEING_CANCELLED', 'BEING CANCELLED', 'BEINGCANCELLED', 'BEING_CANCELED']:
         return 'BEING_CANCELLED'
     elif status_str in ['CANCELLED', 'CANCELED']:
@@ -75,29 +61,20 @@ def normalize_status(status):
     elif status_str == 'ACTIVE':
         return 'ACTIVE'
     else:
-        # Fallback: gib den normalisierten String zurück
         return status_str
 
 def clean_message(message):
-    """Entfernt Formatierungstags wie <FT TYPE="F">, <FT TYPE="S">, <FT TYPE="A"> aus Meldungstexten"""
+    """Entfernt Formatierungstags aus Meldungstexten"""
     if not message:
         return message
     
-    # Entferne alle <FT TYPE="..."> und </FT> Tags, behalte aber den Inhalt
-    # Beispiele: <FT TYPE="F">Text</FT> -> Text
     cleaned = re.sub(r'<FT\s+TYPE="[^"]*">(.*?)</FT>', r'\1', message, flags=re.IGNORECASE | re.DOTALL)
-    
-    # Entferne auch selbstschließende Tags falls vorhanden
     cleaned = re.sub(r'<FT\s+TYPE="[^"]*"\s*/>', '', cleaned, flags=re.IGNORECASE)
-    
-    # Entferne andere HTML-Entitäten die noch vorhanden sein könnten
     cleaned = cleaned.replace('&amp;', '&')
     cleaned = cleaned.replace('&apos;', "'")
     cleaned = cleaned.replace('&quot;', '"')
     cleaned = cleaned.replace('&lt;', '<')
     cleaned = cleaned.replace('&gt;', '>')
-    
-    # Entferne überflüssige Leerzeichen
     cleaned = re.sub(r'\s+', ' ', cleaned)
     
     return cleaned.strip()
@@ -108,46 +85,30 @@ def clean_uid(uid):
         return None
     
     uid_str = str(uid).strip().upper()
-    
-    # Entferne häufige Suffixe (MWST, MWS, VAT, etc.)
     uid_str = re.sub(r'\s*(MWST|MWS|VAT|UID|CHE)\s*$', '', uid_str, flags=re.IGNORECASE)
+    cleaned = re.sub(r'[-\s.]', '', uid_str).strip()
     
-    # Entferne Bindestriche, Leerzeichen, Punkte
-    cleaned = re.sub(r'[-\s.]', '', uid_str)
-    
-    # Entferne führende/trailing Whitespace falls noch vorhanden
-    cleaned = cleaned.strip()
-    
-    # Wenn leer nach Bereinigung, zurückgeben
     if not cleaned:
         return None
     
-    # Verschiedene UID-Formate handhaben
-    # Format 1: CHE106008242 (korrekt)
     if cleaned.startswith('CHE') and len(cleaned) >= 9:
-        # Entferne alles nach den 12 Zeichen (CHE + 9 Ziffern)
         match = re.match(r'^(CHE\d{9})', cleaned)
         if match:
             return match.group(1)
-        # Prüfe ob nur CHE ohne Nummer
         if cleaned == 'CHE':
             return None
     
-    # Format 2: 106008242 oder CHE-106.008.242
-    # Suche nach 9-stelliger Nummer
     number_match = re.search(r'(\d{9})', cleaned)
     if number_match:
         return 'CHE' + number_match.group(1)
     
-    # Format 3: Beginnt mit 106 (Schweizer UID beginnt oft mit 106)
     if cleaned.startswith('106') and len(cleaned) >= 9:
         match = re.match(r'^(106\d{6})', cleaned)
         if match:
             return 'CHE' + match.group(1)
     
-    # Wenn alles andere fehlschlägt, versuche es trotzdem wenn es mit CHE beginnt
     if cleaned.startswith('CHE') and len(cleaned) >= 12:
-        return cleaned[:12]  # Erste 12 Zeichen
+        return cleaned[:12]
     
     return None
 
@@ -157,28 +118,36 @@ def index():
 
 @app.route('/api/upload', methods=['POST'])
 def upload_file():
-    if 'file' not in request.files:
-        return jsonify({'error': 'Keine Datei hochgeladen'}), 400
-    
-    file = request.files['file']
-    if file.filename == '':
-        return jsonify({'error': 'Keine Datei ausgewählt'}), 400
-    
-    if file and allowed_file(file.filename):
+    try:
+        if 'file' not in request.files:
+            return jsonify({'error': 'Keine Datei hochgeladen'}), 400
+        
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({'error': 'Keine Datei ausgewählt'}), 400
+        
+        if not allowed_file(file.filename):
+            return jsonify({'error': f'Ungültiger Dateityp. Unterstützt: {", ".join(ALLOWED_EXTENSIONS)}'}), 400
+        
         filename = secure_filename(file.filename)
+        if not filename:
+            return jsonify({'error': 'Ungültiger Dateiname'}), 400
+        
         filepath = os.path.join(UPLOAD_FOLDER, filename)
         file.save(filepath)
         
         try:
-            # Lese Datei
-            if filename.endswith('.csv'):
+            if filename.lower().endswith('.csv'):
                 df = pd.read_csv(filepath, encoding='utf-8')
-            else:
+            elif filename.lower().endswith(('.xlsx', '.xls')):
                 df = pd.read_excel(filepath)
+            else:
+                return jsonify({'error': 'Dateityp konnte nicht verarbeitet werden'}), 400
             
-            # Konvertiere DataFrame zu Dict
+            if df.empty:
+                return jsonify({'error': 'Datei ist leer'}), 400
+            
             columns = df.columns.tolist()
-            # Zeige nur erste 10 Zeilen für Vorschau
             preview = df.head(10).fillna('').to_dict('records')
             
             return jsonify({
@@ -188,9 +157,13 @@ def upload_file():
                 'row_count': len(df)
             })
         except Exception as e:
-            return jsonify({'error': f'Fehler beim Lesen der Datei: {str(e)}'}), 500
+            error_msg = str(e)
+            if 'openpyxl' in error_msg.lower() or 'xlsx' in error_msg.lower():
+                return jsonify({'error': 'Excel-Datei konnte nicht gelesen werden. Bitte prüfen Sie das Format.'}), 500
+            return jsonify({'error': f'Fehler beim Lesen der Datei: {error_msg}'}), 500
     
-    return jsonify({'error': 'Ungültiger Dateityp'}), 400
+    except Exception as e:
+        return jsonify({'error': f'Allgemeiner Fehler: {str(e)}'}), 500
 
 @app.route('/api/analyze', methods=['POST'])
 def analyze_columns():
@@ -204,7 +177,6 @@ def analyze_columns():
     filepath = os.path.join(UPLOAD_FOLDER, filename)
     
     try:
-        # Lese Datei erneut
         if filename.endswith('.csv'):
             df = pd.read_csv(filepath, encoding='utf-8')
         else:
@@ -213,12 +185,11 @@ def analyze_columns():
         if column_name not in df.columns:
             return jsonify({'error': 'Spalte nicht gefunden'}), 400
         
-        # Extrahiere UIDs aus der Spalte
         uids = df[column_name].apply(clean_uid).dropna().unique().tolist()
         
         return jsonify({
             'uid_count': len(uids),
-            'uids': uids[:100]  # Limitiere auf 100 für die Anzeige
+            'uids': uids[:100]
         })
     except Exception as e:
         return jsonify({'error': f'Fehler bei der Analyse: {str(e)}'}), 500
@@ -236,7 +207,6 @@ def query_zefix():
     filepath = os.path.join(UPLOAD_FOLDER, filename)
     
     try:
-        # Lese Datei
         if filename.endswith('.csv'):
             df = pd.read_csv(filepath, encoding='utf-8')
         else:
@@ -245,7 +215,6 @@ def query_zefix():
         if column_name not in df.columns:
             return jsonify({'error': 'Spalte nicht gefunden'}), 400
         
-        # Extrahiere UIDs
         df['cleaned_uid'] = df[column_name].apply(clean_uid)
         uids = df['cleaned_uid'].dropna().unique().tolist()
         
@@ -256,7 +225,6 @@ def query_zefix():
         if days > 0:
             cutoff_date = datetime.now() - timedelta(days=days)
         
-        # Prüfe Authentifizierung
         if not ZEFIX_AUTH:
             return jsonify({'error': 'Authentifizierung nicht konfiguriert. Bitte .env Datei überprüfen.'}), 500
         
@@ -289,15 +257,12 @@ def query_zefix():
                             'changes': []
                         }
                         
-                        # Filtere Änderungen nach Tagen
                         if 'sogcPub' in company:
                             for change in company['sogcPub']:
                                 change_date_str = change.get('sogcDate')
                                 if change_date_str:
                                     try:
                                         change_date = datetime.strptime(change_date_str, '%Y-%m-%d')
-                                        # Wenn days > 0, nur Änderungen im Zeitraum anzeigen
-                                        # Wenn days == 0, alle Änderungen anzeigen
                                         if days == 0 or (days > 0 and change_date >= cutoff_date):
                                             mutation_types = change.get('mutationTypes', [])
                                             mutation_codes = [mt.get('key', '') for mt in mutation_types]
@@ -336,18 +301,15 @@ def query_zefix():
         
         # Status ist bereits normalisiert beim Extrahieren
         
-        # Berechne Statistiken
         active_count = sum(1 for r in results if r['status'] == 'ACTIVE')
         being_cancelled_count = sum(1 for r in results if r['status'] == 'BEING_CANCELLED')
         cancelled_count = sum(1 for r in results if r['status'] == 'CANCELLED')
         total_with_status = active_count + being_cancelled_count + cancelled_count
         
-        # Speichere Ergebnis
         output_filename = f"result_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
         output_path = os.path.join(UPLOAD_FOLDER, output_filename)
         df.to_excel(output_path, index=False)
         
-        # Bereite Dashboard-Daten vor
         stats = {
             'total': len(results),
             'active': active_count,
@@ -446,7 +408,7 @@ def test_auth():
 
 @app.route('/api/report', methods=['POST'])
 def generate_report():
-    """Generiert einen detaillierten Bericht mit allen Änderungen pro Firma"""
+    """Generiert einen detaillierten Bericht mit allen Änderungen pro Firma, sortiert nach Firma und Datum"""
     data = request.json
     results = data.get('results', [])
     
@@ -481,10 +443,17 @@ def generate_report():
     
     df_report = pd.DataFrame(report_data)
     
+    # Sortiere nach Firma und dann nach Änderungsdatum (neueste zuerst)
+    df_report = df_report.sort_values(
+        by=['Firma', 'Änderungsdatum'],
+        ascending=[True, False],
+        na_position='last'
+    )
+    
     # Speichere Bericht
-    report_filename = f"report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    report_filename = f"bericht_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
     report_path = os.path.join(UPLOAD_FOLDER, report_filename)
-    df_report.to_excel(report_path, index=False)
+    df_report.to_excel(report_path, index=False, sheet_name='Änderungsprotokoll')
     
     return jsonify({
         'report_file': report_filename,

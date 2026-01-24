@@ -613,15 +613,15 @@ tr:hover {
     padding: 25px;
 }
 
-.change-detail-section {
+.detail-section {
     margin-bottom: 20px;
 }
 
-.change-detail-section:last-child {
+.detail-section:last-child {
     margin-bottom: 0;
 }
 
-.change-detail-section label {
+.detail-section label {
     display: block;
     font-weight: 600;
     color: #475569;
@@ -631,7 +631,7 @@ tr:hover {
     letter-spacing: 0.5px;
 }
 
-.change-detail-value {
+.detail-value {
     color: #1e293b;
     font-size: 1em;
     padding: 10px;
@@ -640,7 +640,14 @@ tr:hover {
     border-left: 3px solid #2563eb;
 }
 
-.change-detail-message {
+.detail-codes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+}
+
+.detail-message {
     color: #1e293b;
     font-size: 0.95em;
     line-height: 1.6;
@@ -650,6 +657,8 @@ tr:hover {
     border-left: 3px solid #2563eb;
     white-space: pre-wrap;
     word-wrap: break-word;
+    max-height: 400px;
+    overflow-y: auto;
 }
 
 .change-modal-footer {
