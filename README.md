@@ -1,4 +1,4 @@
-# ⚠️ Zefix UID Abfrage Tool (Proof of Concept)
+# Zefix UID Abfrage Tool (Proof of Concept)
 
 Dies ist eine reine Demo-Anwendung (Proof of Concept). Das Tool wurde primär mit Unterstützung von KI erstellt, um zu zeigen, dass die automatisierte Validierung von B2B-Stammdaten über die offizielle Zefix-Schnittstelle lokal und sicher möglich ist.
 
